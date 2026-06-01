@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thermal Printer Test - GitHub Pages</title>
+    <style>
+        :root {
+            --paper: #fff;
+            --ink: #000;
+            --accent: #333;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Courier New', Courier, monospace;
+            background: #f0f0f0;
+            color: var(--ink);
+            padding: 20px;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+            border-bottom: 3px double var(--ink);
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+            font-size: 1.2rem;
+        }
+        .panel {
+            background: var(--paper);
+            border: 2px solid var(--ink);
+            padding: 15px;
+            margin-bottom: 20px;
+            box-shadow: 4px 4px 0 var(--ink);
+        }
+        .panel h2 {
+            font-size: 1rem;
+            border-bottom: 1px solid var(--ink);
+            margin-bottom: 10px;
+            text-transform: uppercase;
+        }
+        .btn {
+            display: inline-block;
+            background: var(--ink);
+            color: var(--paper);
+            border: 2px solid var(--ink);
+            padding: 10px 15px;
+            font-family: inherit;
+            font-size: 0.9rem;
+            cursor: pointer;
+            margin: 5px 5px 5px 0;
+            text-transform: uppercase;
+            transition: all 0.1s;
+        }
+        .btn:hover {
+            background: var(--paper);
+            color: var(--ink);
+        }
+        .btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        .btn.secondary {
+            background: var(--paper);
+            color: var(--ink);
+        }
+        .btn.secondary:hover {
+            background: var(--ink);
+            color: var(--paper);
+        }
+        .status {
+            padding: 10px;
+            border: 1px solid var(--ink);
+            margin: 10px 0;
+            font-size: 0.85rem;
+            background: #ffffcc;
+        }
+        .status.error { background: #ffcccc; }
+        .status.success { background: #ccffcc; }
+        .receipt-preview {
+            background: #fff;
+            border: 1px dashed #999;
+            padding: 15px;
+            font-size: 0.8rem;
+            line-height: 1.4;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            max-height: 400px;
+            overflow-y: auto;
+            margin-top: 10px;
+        }
+        .hex-dump {
+            font-size: 0.75rem;
+            color: #666;
+            max-height: 150px;
+            overflow-y: auto;
+            background: #f9f9f9;
+            padding: 10px;
+            border: 1px solid #ddd;
+            margin-top: 10px;
+        }
+        .info-box {
+            font-size: 0.8rem;
+            background: #eee;
+            padding: 10px;
+            border-left: 4px solid var(--ink);
+            margin: 10px 0;
+        }
+        label {
+            display: block;
+            margin: 8px 0 4px;
+            font-size: 0.85rem;
+            font-weight: bold;
+        }
+        input, select, textarea {
+            width: 100%;
+            padding: 8px;
+            font-family: inherit;
+            border: 2px solid var(--ink);
+            font-size: 0.9rem;
+        }
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        @media (max-width: 480px) {
+            .grid-2 { grid-template-columns: 1fr; }
+        }
+    </style>
+<base target="_blank">
+</head>
+<body>
+    <h1>THERMAL PRINTER TEST<br>=== GITHUB PAGES ===</h1>
+
+    <div class="panel">
+        <h2>01. Koneksi Printer</h2>
+        <div class="info-box">
+            <strong>Web Serial API:</strong> Klik "Connect USB/Serial" untuk printer yang connect via USB (Chrome/Edge only).<br>
+            <strong>Bluetooth Classic:</strong> Browser tidak support. Gunakan "Generate ESC/POS" lalu kirim via app Android seperti "RawBT" atau "Bluetooth Printer".
+        </div>
+        <button class="btn" id="btnConnect" onclick="connectSerial()">Connect USB/Serial</button>
+        <button class="btn secondary" id="btnDisconnect" onclick="disconnectSerial()" disabled>Disconnect</button>
+        <div class="status" id="statusConn">Status: Belum terkoneksi</div>
+    </div>
+
+    <div class="panel">
+        <h2>02. Konfigurasi Test Page</h2>
+        <div class="grid-2">
+            <div>
+                <label>Lebar Kertas (dots)</label>
+                <select id="paperWidth">
+                    <option value="384">58mm (384 dots)</option>
+                    <option value="576" selected>80mm (576 dots)</option>
+                </select>
+            </div>
+            <div>
+                <label>Encoding</label>
+                <select id="encoding">
+                    <option value="UTF-8">UTF-8</option>
+                    <option value="CP437">CP437 (USA)</option>
+                    <option value="CP850">CP850 (Multilingual)</option>
+                    <option value="CP852">CP852 (Slavic)</option>
+                    <option value="CP858">CP858 (Euro)</option>
+                    <option value="CP866">CP866 (Cyrillic)</option>
+                    <option value="CP1252">CP1252 (Latin I)</option>
+                </select>
+            </div>
+        </div>
+        <label>Header Text</label>
+        <input type="text" id="headerText" value="TEST PRINT
+THERMAL PRINTER
+GITHUB PAGES">
+        <label>Footer Text</label>
+        <input type="text" id="footerText" value="--- END OF TEST ---
+" style="margin-bottom:10px;">
+
+        <label style="margin-top:10px;">Pilihan Test:</label>
+        <label style="font-weight:normal;"><input type="checkbox" id="chkText" checked> Format Teks (bold, underline, align)</label>
+        <label style="font-weight:normal;"><input type="checkbox" id="chkBarcode" checked> Barcode (CODE128)</label>
+        <label style="font-weight:normal;"><input type="checkbox" id="chkQR" checked> QR Code</label>
+        <label style="font-weight:normal;"><input type="checkbox" id="chkImage" checked> Test Image (raster)</label>
+        <label style="font-weight:normal;"><input type="checkbox" id="chkCut" checked> Auto Cut</label>
+        <label style="font-weight:normal;"><input type="checkbox" id="chkDrawer"> Open Cash Drawer</label>
+        <label style="font-weight:normal;"><input type="checkbox" id="chkBeep"> Beep Printer</label>
+    </div>
+
+    <div class="panel">
+        <h2>03. Generate & Print</h2>
+        <button class="btn" onclick="generateAndPreview()">Generate ESC/POS</button>
+        <button class="btn" id="btnPrint" onclick="sendToPrinter()" disabled>Print via Serial</button>
+        <button class="btn secondary" onclick="downloadBin()">Download .bin</button>
+        <button class="btn secondary" onclick="downloadPrn()">Download .prn</button>
+        <div class="status" id="statusGen">Klik "Generate ESC/POS" untuk membuat data print.</div>
+    </div>
+
+    <div class="panel">
+        <h2>04. Preview & Hex Dump</h2>
+        <div class="receipt-preview" id="previewBox">[Preview akan muncul di sini]</div>
+        <div class="hex-dump" id="hexBox">[Hex dump akan muncul di sini]</div>
+    </div>
+
+    <div class="panel">
+        <h2>05. Bluetooth Workaround</h2>
+        <div class="info-box">
+            Karena browser tidak bisa konek Bluetooth Classic (RFCOMM/SPP), gunakan cara ini:<br><br>
+            1. <strong>Android:</strong> Download file .bin/.prn di atas, lalu buka app <strong>"Bluetooth Printer"</strong> atau <strong>"RawBT"</strong> di Play Store untuk kirim ke printer.<br>
+            2. <strong>Windows:</strong> Pair printer, buka file .prn dengan Notepad, Print ke printer thermal via Bluetooth COM port.<br>
+            3. <strong>Linux:</strong> <code>cat file.bin > /dev/rfcomm0</code>
+        </div>
+    </div>
+
+    <script>
+        // ESC/POS Command Constants
+        const ESC = 0x1B;
+        const GS = 0x1D;
+        const FS = 0x1C;
+        const NUL = 0x00;
+
+        let serialPort = null;
+        let serialWriter = null;
+        let currentData = null;
+
+        // Text encoder with fallback
+        function encodeText(text, encoding) {
+            // Simple ASCII fallback for basic ESC/POS
+            // For real encoding, you'd need more complex handling
+            return new TextEncoder().encode(text);
+        }
+
+        function cmd(...bytes) {
+            return new Uint8Array(bytes);
+        }
+
+        function concat(...arrays) {
+            const total = arrays.reduce((sum, a) => sum + a.length, 0);
+            const result = new Uint8Array(total);
+            let offset = 0;
+            for (const arr of arrays) {
+                result.set(arr, offset);
+                offset += arr.length;
+            }
+            return result;
+        }
+
+        // ESC/POS Builders
+        function initPrinter() {
+            return cmd(ESC, 0x40); // ESC @
+        }
+
+        function setAlign(align) { // 0=left, 1=center, 2=right
+            return cmd(ESC, 0x61, align);
+        }
+
+        function setBold(on) {
+            return cmd(ESC, 0x45, on ? 1 : 0);
+        }
+
+        function setUnderline(mode) { // 0=off, 1=thin, 2=thick
+            return cmd(ESC, 0x2D, mode);
+        }
+
+        function setFontSize(width, height) { // 1-8
+            const size = ((width - 1) << 4) | (height - 1);
+            return cmd(GS, 0x21, size);
+        }
+
+        function feedLines(n) {
+            return cmd(ESC, 0x64, n);
+        }
+
+        function cutPaper(partial = false) {
+            return cmd(GS, 0x56, partial ? 1 : 0);
+        }
+
+        function openDrawer() {
+            return cmd(ESC, 0x70, 0, 50, 100);
+        }
+
+        function beep() {
+            return cmd(ESC, 0x42, 3, 3); // 3 beeps
+        }
+
+        function printBarcode(data, type = 73) { // 73 = CODE128
+            const bytes = encodeText(data);
+            return concat(
+                cmd(GS, 0x6B, type, bytes.length),
+                bytes,
+                cmd(NUL)
+            );
+        }
+
+        function printQR(data, size = 6) {
+            const bytes = encodeText(data);
+            return concat(
+                cmd(GS, 0x28, 0x6B, 4, 0, 49, 65, 50, 0), // Model 2
+                cmd(GS, 0x28, 0x6B, 3, 0, 49, 67, size),   // Size
+                cmd(GS, 0x28, 0x6B, 3, 0, 49, 69, 48),     // Error correction
+                cmd(GS, 0x28, 0x6B, bytes.length + 3, 0, 49, 80, 48),
+                bytes,
+                cmd(GS, 0x28, 0x6B, 3, 0, 49, 81, 48)      // Print
+            );
+        }
+
+        function printRasterImage(width, height, data) {
+            // Simplified raster image - checkerboard pattern
+            const bytesPerRow = Math.ceil(width / 8);
+            const header = cmd(GS, 0x76, 0x30, 0, bytesPerRow & 0xFF, (bytesPerRow >> 8) & 0xFF, height & 0xFF, (height >> 8) & 0xFF);
+            return concat(header, data);
+        }
+
+        function generateTestImage(width) {
+            const height = 50;
+            const bytesPerRow = Math.ceil(width / 8);
+            const data = new Uint8Array(bytesPerRow * height);
+            for (let y = 0; y < height; y++) {
+                for (let x = 0; x < width; x++) {
+                    const byteIndex = Math.floor(x / 8);
+                    const bitIndex = 7 - (x % 8);
+                    if ((x + y) % 4 === 0 || y === 0 || y === height - 1 || x === 0 || x === width - 1) {
+                        data[y * bytesPerRow + byteIndex] |= (1 << bitIndex);
+                    }
+                }
+            }
+            return printRasterImage(width, height, data);
+        }
+
+        function generateESCPOSScript() {
+            const width = parseInt(document.getElementById('paperWidth').value);
+            const header = document.getElementById('headerText').value;
+            const footer = document.getElementById('footerText').value;
+            const doText = document.getElementById('chkText').checked;
+            const doBarcode = document.getElementById('chkBarcode').checked;
+            const doQR = document.getElementById('chkQR').checked;
+            const doImage = document.getElementById('chkImage').checked;
+            const doCut = document.getElementById('chkCut').checked;
+            const doDrawer = document.getElementById('chkDrawer').checked;
+            const doBeep = document.getElementById('chkBeep').checked;
+
+            let parts = [initPrinter()];
+
+            if (doBeep) parts.push(beep());
+            if (doDrawer) parts.push(openDrawer());
+
+            // Header
+            parts.push(setAlign(1));
+            parts.push(setBold(true));
+            parts.push(setFontSize(2, 2));
+            parts.push(encodeText(header.replace(/\n/g, '
+')));
+            parts.push(feedLines(1));
+            parts.push(setFontSize(1, 1));
+            parts.push(setBold(false));
+            parts.push(setAlign(0));
+
+            // Separator
+            parts.push(encodeText("-".repeat(32) + "
+"));
+
+            if (doText) {
+                parts.push(encodeText("NORMAL TEXT
+"));
+                parts.push(setBold(true));
+                parts.push(encodeText("BOLD TEXT
+"));
+                parts.push(setBold(false));
+                parts.push(setUnderline(1));
+                parts.push(encodeText("UNDERLINE TEXT
+"));
+                parts.push(setUnderline(0));
+                parts.push(setAlign(1));
+                parts.push(encodeText("CENTER ALIGN
+"));
+                parts.push(setAlign(2));
+                parts.push(encodeText("RIGHT ALIGN
+"));
+                parts.push(setAlign(0));
+                parts.push(encodeText("-".repeat(32) + "
+"));
+            }
+
+            if (doBarcode) {
+                parts.push(setAlign(1));
+                parts.push(encodeText("BARCODE TEST
+"));
+                parts.push(setAlign(0));
+                parts.push(printBarcode("TEST123456"));
+                parts.push(feedLines(2));
+            }
+
+            if (doQR) {
+                parts.push(setAlign(1));
+                parts.push(encodeText("QR CODE TEST
+"));
+                parts.push(setAlign(0));
+                parts.push(printQR("https://github.com", 6));
+                parts.push(feedLines(2));
+            }
+
+            if (doImage) {
+                parts.push(setAlign(1));
+                parts.push(encodeText("IMAGE TEST
+"));
+                parts.push(setAlign(0));
+                parts.push(generateTestImage(width));
+                parts.push(feedLines(2));
+            }
+
+            // Footer
+            parts.push(setAlign(1));
+            parts.push(encodeText(footer.replace(/\n/g, '
+')));
+            parts.push(feedLines(3));
+
+            if (doCut) {
+                parts.push(cutPaper(false));
+            }
+
+            return concat(...parts);
+        }
+
+        function toHexDump(data) {
+            let hex = '';
+            let ascii = '';
+            let result = '';
+            for (let i = 0; i < data.length; i++) {
+                if (i % 16 === 0) {
+                    if (i > 0) result += hex + '  ' + ascii + '
+';
+                    hex = i.toString(16).padStart(4, '0') + ': ';
+                    ascii = '';
+                }
+                const byte = data[i];
+                hex += byte.toString(16).padStart(2, '0') + ' ';
+                ascii += (byte >= 32 && byte < 127) ? String.fromCharCode(byte) : '.';
+            }
+            result += hex.padEnd(4 + 16 * 3 + 2, ' ') + ascii;
+            return result;
+        }
+
+        function generateAndPreview() {
+            try {
+                currentData = generateESCPOSScript();
+                const preview = document.getElementById('previewBox');
+                const hex = document.getElementById('hexBox');
+                const status = document.getElementById('statusGen');
+
+                // ASCII preview approximation
+                let text = '';
+                let bold = false;
+                let underline = false;
+                let align = 0;
+                let sizeW = 1, sizeH = 1;
+
+                for (let i = 0; i < currentData.length; i++) {
+                    const b = currentData[i];
+                    if (b === ESC) {
+                        const cmd = currentData[i+1];
+                        if (cmd === 0x40) { text += '[INIT]
+'; i++; }
+                        else if (cmd === 0x61) { align = currentData[i+2]; i += 2; }
+                        else if (cmd === 0x45) { bold = currentData[i+2] === 1; i += 2; }
+                        else if (cmd === 0x2D) { underline = currentData[i+2] > 0; i += 2; }
+                        else if (cmd === 0x64) { text += '
+'.repeat(currentData[i+2]); i += 2; }
+                        else if (cmd === 0x70) { text += '[DRAWER]
+'; i += 4; }
+                        else if (cmd === 0x42) { text += '[BEEP x'+currentData[i+2]+']
+'; i += 2; }
+                        else i++;
+                    } else if (b === GS) {
+                        const cmd = currentData[i+1];
+                        if (cmd === 0x21) { 
+                            const size = currentData[i+2]; 
+                            sizeW = ((size >> 4) & 0x0F) + 1;
+                            sizeH = (size & 0x0F) + 1;
+                            i += 2; 
+                        }
+                        else if (cmd === 0x56) { text += '[CUT]
+'; i += 2; }
+                        else if (cmd === 0x6B) { text += '[BARCODE]
+'; i += 3; while(currentData[i] !== NUL) i++; }
+                        else if (cmd === 0x28 && currentData[i+2] === 0x6B) { 
+                            text += '[QR CODE]
+'; 
+                            // Skip QR command sequence (simplified)
+                            i += 2;
+                            while (i < currentData.length - 2) {
+                                if (currentData[i] === GS && currentData[i+1] === 0x28 && currentData[i+2] === 0x6B && currentData[i+5] === 0x51) {
+                                    i += 5;
+                                    break;
+                                }
+                                i++;
+                            }
+                        }
+                        else if (cmd === 0x76) { text += '[IMAGE '+width+'x50]
+'; i += 5 + (Math.ceil(width/8)*50); }
+                        else i++;
+                    } else if (b >= 32 || b === 10 || b === 13) {
+                        const char = String.fromCharCode(b);
+                        if (char === '
+') {
+                            text += '
+';
+                        } else {
+                            let prefix = '';
+                            let suffix = '';
+                            if (bold) { prefix += '**'; suffix = '**' + suffix; }
+                            if (underline) { prefix += '_'; suffix = '_' + suffix; }
+                            text += prefix + char + suffix;
+                        }
+                    }
+                }
+
+                preview.textContent = text || '[Binary ESC/POS data generated]';
+                hex.textContent = toHexDump(currentData);
+                status.textContent = `Generated ${currentData.length} bytes. Ready to print or download.`;
+                status.className = 'status success';
+
+                if (serialPort && serialWriter) {
+                    document.getElementById('btnPrint').disabled = false;
+                }
+            } catch (e) {
+                document.getElementById('statusGen').textContent = 'Error: ' + e.message;
+                document.getElementById('statusGen').className = 'status error';
+            }
+        }
+
+        async function connectSerial() {
+            try {
+                if (!('serial' in navigator)) {
+                    document.getElementById('statusConn').textContent = 'Web Serial API tidak tersedia di browser ini. Gunakan Chrome/Edge desktop.';
+                    document.getElementById('statusConn').className = 'status error';
+                    return;
+                }
+                serialPort = await navigator.serial.requestPort({
+                    filters: [{ usbVendorId: 0x0416 }, { usbVendorId: 0x0FE6 }] // Common thermal printer vendors
+                });
+                await serialPort.open({ baudRate: 9600, dataBits: 8, stopBits: 1, parity: 'none' });
+                serialWriter = serialPort.writable.getWriter();
+                document.getElementById('statusConn').textContent = 'Status: Terkoneksi ke ' + serialPort.getInfo().usbProductId;
+                document.getElementById('statusConn').className = 'status success';
+                document.getElementById('btnConnect').disabled = true;
+                document.getElementById('btnDisconnect').disabled = false;
+                if (currentData) document.getElementById('btnPrint').disabled = false;
+            } catch (e) {
+                document.getElementById('statusConn').textContent = 'Error: ' + e.message;
+                document.getElementById('statusConn').className = 'status error';
+            }
+        }
+
+        async function disconnectSerial() {
+            if (serialWriter) {
+                await serialWriter.release();
+                serialWriter = null;
+            }
+            if (serialPort) {
+                await serialPort.close();
+                serialPort = null;
+            }
+            document.getElementById('statusConn').textContent = 'Status: Disconnected';
+            document.getElementById('statusConn').className = 'status';
+            document.getElementById('btnConnect').disabled = false;
+            document.getElementById('btnDisconnect').disabled = true;
+            document.getElementById('btnPrint').disabled = true;
+        }
+
+        async function sendToPrinter() {
+            if (!serialWriter || !currentData) return;
+            try {
+                document.getElementById('statusGen').textContent = 'Sending to printer...';
+                await serialWriter.write(currentData);
+                document.getElementById('statusGen').textContent = 'Sent ' + currentData.length + ' bytes to printer.';
+                document.getElementById('statusGen').className = 'status success';
+            } catch (e) {
+                document.getElementById('statusGen').textContent = 'Send error: ' + e.message;
+                document.getElementById('statusGen').className = 'status error';
+            }
+        }
+
+        function downloadBin() {
+            if (!currentData) { alert('Generate dulu!'); return; }
+            const blob = new Blob([currentData], { type: 'application/octet-stream' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'thermal_test.bin';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function downloadPrn() {
+            if (!currentData) { alert('Generate dulu!'); return; }
+            const blob = new Blob([currentData], { type: 'application/octet-stream' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'thermal_test.prn';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // Auto-generate on load
+        window.onload = generateAndPreview;
+    </script>
+</body>
+</html>
